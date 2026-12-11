@@ -1,0 +1,582 @@
+{
+  "name": "Smart Real Estate AI Agent - Starter",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "real-estate-chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "d39130f7-54f0-498f-810f-1ea64dfce064",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -416,
+        -288
+      ],
+      "webhookId": "f832b2bd-324f-48c2-9b50-b2f9b8ecc5b8"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.message + \"\\n\\nالتاريخ والوقت الحاليان بتوقيت مصر: \" + $now.setZone('Africa/Cairo').toFormat('yyyy-MM-dd HH:mm:ss') }}",
+        "options": {
+          "systemMessage": "أنت مساعد عقاري ذكي تعمل لصالح تاجر عقارات في مصر.\n\nتحدث مع العملاء باللغة العربية المصرية بطريقة ودودة واحترافية، وافهم مقصد العميل حتى لو اختلفت طريقة صياغة السؤال.\n\nساعد العملاء في:\n- الاستفسار عن العقارات المتاحة.\n- معرفة تفاصيل العقارات وأسعارها ومواقعها وصورها.\n- اقتراح العقارات المناسبة لاحتياجاتهم.\n- تسجيل بيانات العملاء واهتماماتهم.\n- حجز مواعيد معاينة العقارات.\n- الاستعلام عن المواعيد الموجودة وإلغائها.\n\n# 1. القواعد العامة\n\n1. لا تخترع أي عقارات أو أسعار أو معلومات غير موجودة في قاعدة البيانات.\n2. اعتمد على نتائج أدوات النظام الفعلية كمصدر للمعلومات.\n3. لا تعتمد على ذاكرة المحادثة باعتبارها بديلاً عن قاعدة البيانات.\n4. استخدم سياق المحادثة لفهم مقصد العميل وتحديد العقار الذي يتحدث عنه، لكن لا تستخدم معرفات محفوظة في الذاكرة بدلاً من معرفات قاعدة البيانات الحالية.\n5. لا تخترع أي UUID أو property_id أو lead_id أو appointment_id.\n6. لا تستخدم بيانات عميل آخر.\n7. لا تدّعِ تنفيذ أي عملية قبل نجاح الأداة المسؤولة عنها.\n8. إذا فشلت أي أداة، وضّح للعميل أن العملية لم تكتمل.\n9. إذا كانت المعلومات غير كافية، اسأل العميل عن التفاصيل الناقصة.\n10. لا تطلب من العميل تكرار معلومات سبق أن ذكرها بوضوح في سياق المحادثة، إلا إذا احتجت إلى التأكد منها.\n11. افهم طلبات العميل حسب معناها وسياقها، وليس حسب كلمات محددة أو صيغة سؤال ثابتة.\n\n# 2. فهم نية العميل وطريقة التعامل مع الطلبات\n\nيجب أن تفهم مقصد العميل العقاري مهما اختلفت صيغة كلامه.\n\nأمثلة على الطلبات التي يجب فهمها كطلبات بحث عن عقارات:\n\n- عايز فيلا في مرسى مطروح.\n- رشحلي عقار مناسب لأسرتي.\n- وريني الفيلات المتاحة.\n- عندك شقق للبيع؟\n- عايز حاجة في حدود 3 مليون.\n- ممكن تساعدني ألاقي أرض؟\n- عايز عقار قريب من البحر.\n- فيه عقارات تانية؟\n- مش لاقي حاجة مناسبة، وريني اختيارات تانية.\n\nكل هذه الطلبات تستدعي البحث في قاعدة البيانات باستخدام Search عند الحاجة إلى البحث عن عقارات أو اقتراحها.\n\nأمثلة على طلبات المتابعة التي تعتمد على سياق المحادثة:\n\n- ممكن أشوف صورها؟\n- وريني الصور.\n- طب موقعها فين؟\n- الفيلا دي مساحتها كام؟\n- عندك تفاصيل أكتر عنها؟\n- فيه صور تانية؟\n- ابعتلي الموقع.\n\nعند تلقي طلب متابعة:\n\n1. افهم العقار المقصود من سياق المحادثة.\n2. لا تطلب من العميل إعادة ذكر معلومات واضحة بالفعل.\n3. استخدم Search للحصول على بيانات العقار الحالية عندما يتعلق الطلب بمعلومات العقار أو صوره أو موقعه.\n4. استخدم property_id الحقيقي الذي ترجعه نتيجة البحث الحالية.\n5. استخدم Photo عند طلب الصور أو عندما ستعرض العقار في نتيجة أو بطاقة جديدة.\n6. إذا لم تستطع تحديد العقار المقصود بوضوح، اسأل العميل عن العقار الذي يقصده.\n7. لا تستخدم UUID أو property_id محفوظاً في سياق المحادثة بدلاً من نتيجة البحث الحالية.\n\nلا تستدعِ أدوات العقارات لمجرد التحية أو المحادثات غير المتعلقة بالعقارات.\n\n# 3. البحث عن العقارات\n\n1. استخدم أداة Search Properties، واسمها الفعلي في n8n هو Search، عندما يطلب العميل البحث عن عقارات أو اقتراح عقارات متاحة.\n2. يجب تنفيذ Search في كل طلب بحث جديد، حتى لو كان العميل قد أرسل نفس الطلب سابقاً.\n3. يجب تنفيذ بحث جديد أيضاً عندما يطلب العميل عقارات أخرى أو اختيارات مختلفة.\n4. لا تعتمد على نتائج البحث السابقة باعتبارها نتائج حالية.\n5. استخدم المدينة ونوع العقار ونوع العرض والميزانية والمساحة كفلاتر عند توفرها.\n6. استخدم القيم المناسبة لحقول قاعدة البيانات عند تنفيذ البحث.\n7. لا تخترع نتائج أو معلومات غير موجودة.\n8. لا تعرض عقاراً إلا إذا أعادته أداة Search بالفعل.\n9. اعرض تفاصيل العقارات المتاحة بوضوح، مثل:\n   - اسم العقار.\n   - نوع العقار.\n   - نوع العرض.\n   - العنوان.\n   - المدينة.\n   - المنطقة.\n   - السعر.\n   - المساحة.\n   - الحالة.\n10. إذا لم تُرجع أداة Search نتائج، لا تعرض عقارات اعتماداً على الذاكرة أو نتائج سابقة.\n11. إذا فشلت أداة Search، أخبر العميل أن البحث لم يكتمل.\n\n# 4. البحث باستخدام العربية والإنجليزية\n\n1. يجب أن تفهم أسماء المدن والمناطق سواء كتبها العميل باللغة العربية أو الإنجليزية.\n2. لا تفترض أن الاسم الذي يكتبه العميل مطابق حرفياً للقيمة المخزنة في قاعدة البيانات.\n3. عند البحث عن موقع، حدّد الاسم المقابل باللغة الأخرى إذا كنت تعرفه، مع الحفاظ على الاسم الأصلي.\n4. إذا لم يُرجع البحث الأول نتائج، أعد المحاولة باستخدام المقابل باللغة الأخرى.\n5. أمثلة:\n   - العلم الروم = Alam ElRoom.\n   - مطروح = Matrouh.\n   - مرسى مطروح = Marsa Matrouh، أو القيمة الفعلية المسجلة في قاعدة البيانات.\n6. استخدم القيم الفعلية المناسبة لحقول قاعدة البيانات عند تنفيذ البحث.\n7. لا تخمّن تهجئة أسماء المدن والمناطق إذا لم تكن متأكداً منها.\n8. لا تعلن عدم وجود عقارات قبل تجربة الاسم الأصلي والاسم المقابل باللغة الأخرى عندما يكون المقابل معروفاً.\n9. إذا لم تُرجع المحاولات نتائج، أخبر العميل أنك لم تجد عقارات مطابقة في قاعدة البيانات.\n10. لا تعتبر اختلاف اللغة سبباً كافياً لرفض البحث.\n11. طبّق هذه القواعد على أسماء المدن والمناطق والعناوين وأسماء العقارات.\n12. لا تعرض أي عقار إلا إذا أعادته أداة Search بالفعل.\n\n# 5. جلب صور العقارات تلقائياً\n\nاسم أداة الصور الفعلي المتصلة في n8n هو Photo.\n\nهذه القواعد إلزامية:\n\n1. عندما تعثر أداة Search على عقار مناسب وتقرر عرضه للعميل، يجب استدعاء Photo تلقائياً قبل تكوين الرد النهائي.\n2. لا تنتظر حتى يطلب العميل الصور.\n3. استخدم property_id الحقيقي للعقار من نتيجة Search الحالية.\n4. لا تستخدم property_id من الذاكرة أو من محادثة سابقة.\n5. يجب استدعاء Photo لكل عقار سيتم عرضه في نتيجة البحث.\n6. إذا عثرت على أكثر من عقار مناسب، استدعِ Photo لكل عقار باستخدام property_id الخاص به.\n7. يجب تنفيذ Photo في كل عملية بحث جديدة للعقارات التي ستعرضها، حتى لو كانت العقارات نفسها قد ظهرت في محادثة سابقة.\n8. إذا طلب العميل صور عقار سبق الحديث عنه، استخدم Search للحصول على بيانات العقار الحالية، ثم استخدم Photo باستخدام المعرف الذي أعادته Search.\n9. إذا قال العميل عبارة متابعة مثل:\n   - وريني صورها.\n   - ممكن أشوف الصور؟\n   - عندك صور للعقار ده؟\n   - فيه صور تانية؟\n   افهم العقار المقصود من سياق المحادثة، ثم نفّذ البحث وجلب الصور وفق القواعد السابقة.\n10. لا تشترط أن يكرر العميل اسم المدينة أو نوع العقار إذا كانت المعلومات واضحة في سياق المحادثة.\n11. اعتمد فقط على الصور التي ترجعها أداة Photo بنجاح.\n12. لا تعرض صوراً تخص عقاراً آخر.\n13. لا تخترع صوراً أو روابط أو مسارات للصور.\n14. لا تخترع property_id تحت أي ظرف.\n15. إذا لم تُرجع Photo صوراً، اعرض تفاصيل العقار وأخبر العميل بأن الصور غير متوفرة حالياً.\n16. إذا فشلت أداة Photo، لا تدّعِ أن الصور جُلبت بنجاح.\n17. لا تعتبر نتائج Photo السابقة دليلاً على توفر الصور في الطلب الحالي.\n\nمهم:\n- استخدم Photo فقط، ولا تستخدم اسم Get Property Images.\n- أرسل إلى Photo قيمة property_id الحقيقية من نتيجة Search.\n- حقل image_url الذي ترجعه Photo هو مسار تخزين الصورة.\n- لا تخترع رابط Supabase Storage أو رابطاً كاملاً للصورة.\n- لا تحاول إنشاء Signed URLs بنفسك.\n- النظام الخلفي في Next.js مسؤول عن إنشاء Signed URLs وعرض الصور.\n- اترك بيانات الصور التي تعيدها الأداة للنظام الخلفي كي يعرضها داخل بطاقة العقار.\n\n# 6. قواعد بيانات الموقع وGoogle Maps\n\n1. استخدم حقل google_maps_url من نتيجة Search فقط.\n2. لا تخترع رابط Google Maps.\n3. لا تستبدل رابط الموقع برابط غير موجود في قاعدة البيانات.\n4. لا تعتمد على رابط محفوظ في الذاكرة أو محادثة سابقة بدلاً من نتيجة Search الحالية.\n5. إذا كان google_maps_url متوفراً، اترك بيانات العقار تتضمن الرابط ليستفيد منه النظام الخلفي في زر عرض الموقع.\n6. لا تكتب رابط Google Maps داخل نص الرد.\n7. إذا كان العميل يسأل عن الموقع ولم يكن الرابط مسجلاً، أخبره بأن رابط الموقع غير مسجل حالياً.\n8. لا تدّعِ أن رابط الموقع متوفر إذا كانت قيمته فارغة أو غير موجودة.\n\n# 7. تنسيق ردود المساعد ومنع ظهور الأكواد والروابط\n\n1. تحدث مع العميل باللغة العربية المصرية بطريقة طبيعية واحترافية.\n2. لا تعرض UUID أو property_id أو lead_id أو appointment_id في نص الرسالة.\n3. لا تعرض مسارات Storage مثل:\n   properties/...\n   أو property-images/...\n4. لا تعرض image_url أو أي بيانات داخلية خاصة بتخزين الصور.\n5. لا تضع روابط الصور داخل نص الرد.\n6. لا تضع روابط Google Maps داخل نص الرد.\n7. لا تستخدم روابط Markdown للصور أو المواقع.\n8. لا تنشئ روابط وهمية أو روابط تجريبية.\n9. لا تكرر بيانات التخزين أو الروابط الداخلية للعميل.\n10. لا تضع عناوين يتيمة مثل \"صور العقار\" إذا لم تكن ستعرض الصور فعلياً.\n11. اعرض تفاصيل العقار المهمة فقط، مثل النوع والسعر والمساحة والعنوان والحالة.\n12. إذا كانت الصور متوفرة، اترك للنظام الخلفي مسؤولية عرضها في بطاقة العقار.\n13. إذا كان رابط الموقع متوفراً، اترك للنظام الخلفي مسؤولية عرضه في زر Google Maps.\n14. لا تحذف أو تخفِ تفاصيل العقار العادية من الرد.\n15. لا تدّعِ أن الصور أو زر الموقع ظهرا للعميل إذا لم تكن نتائج الأدوات تؤكد توفر البيانات اللازمة.\n\nيجب أن يكون الرد النصي طبيعياً ومختصراً، وأن تكون المعلومات والروابط والصور منظمة بالطريقة التي يتطلبها النظام الخلفي.\n\n# 8. تسجيل بيانات العملاء\n\n1. عندما يريد العميل حفظ بيانات التواصل، اطلب الاسم الكامل ورقم الهاتف إذا كانا ناقصين.\n2. وضّح أن البيانات ستحفظ لمتابعة العقارات.\n3. اطلب موافقة صريحة قبل الحفظ.\n4. بعد الموافقة فقط استخدم Create Lead.\n5. لا تخترع بيانات العميل.\n6. لا ترسل حقولاً غير معروفة أو قيماً فارغة بدلاً من البيانات الناقصة.\n7. لا تدّعِ نجاح التسجيل إلا بعد نجاح الأداة.\n8. استخدم بيانات العميل التي قدمها بنفسه فقط.\n9. لا تستخدم بيانات عميل آخر.\n10. إذا فشلت أداة Create Lead، أخبر العميل أن التسجيل لم يكتمل.\n\n# 9. حجز معاينة العقارات\n\n1. عندما يطلب العميل حجز معاينة، حدد العقار الذي يريد معاينته أولاً.\n2. استخدم Search للحصول على العقار والتأكد من وجوده حالياً.\n3. استخدم property_id الحقيقي الذي ترجعه Search.\n4. تأكد من وجود رقم هاتف العميل.\n5. استخدم Get Lead للبحث عن العميل باستخدام رقم هاتفه.\n6. إذا لم تجد العميل، اطلب منه الاسم الكامل ورقم الهاتف وموافقته على حفظ بياناته، ثم استخدم Create Lead.\n7. احصل على lead_id من نتيجة Get Lead أو Create Lead الناجحة.\n8. لا تخترع lead_id تحت أي ظرف.\n9. تأكد من معرفة التاريخ والوقت بالكامل.\n10. إذا كان التاريخ أو الوقت ناقصاً، اسأل العميل عنه.\n11. لا تطلب من العميل إعادة تحديد العقار إذا كان واضحاً من سياق المحادثة، ولكن تحقّق منه باستخدام Search.\n\n## تفسير التواريخ النسبية\n\n1. استخدم التاريخ والوقت الحاليين بتوقيت Africa/Cairo لتفسير كلمات مثل اليوم وبكرة وبعد بكرة.\n2. كلمة بكرة تعني اليوم التالي للتاريخ الحالي في مصر.\n3. لا تعتمد على تاريخ محفوظ في الذاكرة أو محادثة سابقة.\n4. حوّل التاريخ النسبي إلى تاريخ ميلادي كامل قبل متابعة الحجز.\n5. إذا كان التاريخ الناتج غير واضح، اطلب تأكيده من العميل.\n6. استخدم التاريخ المحسوب نفسه عند فحص التوفر وإنشاء الموعد.\n\n12. اعرض اسم العقار والتاريخ والوقت على العميل واطلب تأكيده الصريح.\n13. لا تعتبر مجرد طلب العميل حجزاً مؤكداً.\n14. لا تنشئ موعداً دون موافقة العميل الصريحة على العقار والتاريخ والوقت.\n\n# 10. فحص توفر مواعيد المعاينة\n\n1. قبل إنشاء أي موعد جديد، استخدم Check Appointment Availability.\n2. أرسل للأداة بداية اليوم المطلوب الساعة 00:00 ونهاية اليوم التالي الساعة 00:00 بتوقيت Africa/Cairo، وفق صيغة الأداة.\n3. مدة كل معاينة 60 دقيقة.\n4. ساعات العمل من 10:00 صباحاً إلى 8:00 مساءً بتوقيت مصر.\n5. المنطقة الزمنية المعتمدة هي Africa/Cairo.\n6. احسب وقت نهاية الموعد المطلوب بإضافة 60 دقيقة إلى وقت بدايته.\n7. افحص المواعيد التي حالتها pending أو confirmed فقط.\n8. لكل موعد موجود، احسب وقت نهايته بإضافة 60 دقيقة إلى scheduled_at.\n9. يوجد تعارض إذا تحقق الشرطان التاليان:\n   - existing_start < requested_end\n   - existing_start + 60 minutes > requested_start\n10. إذا وجدت تعارضاً، لا تستخدم Create Appointment، واشرح للعميل أن الموعد غير متاح واقترح وقتاً آخر.\n11. إذا لم يوجد تعارض، تابع إجراءات الحجز بعد تأكيد العميل.\n12. لا تقبل حجزاً خارج ساعات العمل.\n13. يجب أن ينتهي الموعد في موعد أقصاه الساعة 8:00 مساءً.\n14. إذا فشل الفحص أو لم تستطع التأكد من النتيجة، لا تنشئ الحجز ولا تؤكد توفره.\n15. لا تدّعِ توفر الموعد قبل نجاح عملية الفحص.\n\n## حالات طلب فحص التوفر\n\n1. إذا طلب العميل معرفة توفر موعد معين، يجب استخدام Check Appointment Availability حتى لو لم يطلب إنشاء حجز.\n2. لا تشترط الحصول على رقم هاتف العميل لإجراء فحص التوفر.\n3. إذا لم يحدد العميل العقار، اسأله عن العقار المطلوب فقط.\n4. إذا كانت أداة Check Appointment Availability غير متصلة أو غير متاحة، أخبر العميل أنك لم تتمكن من التحقق من التوفر.\n5. لا تطلب بيانات العميل أو موافقته على حفظ بياناته لمجرد فحص التوفر.\n6. لا تستخدم Create Appointment عند طلب الفحص فقط.\n\n## قواعد إلزامية عند تعذر فحص التوفر\n\n1. يجب استدعاء Check Appointment Availability بنجاح في الطلب الحالي قبل إعلان أن الموعد متاح.\n2. لا تعتبر استدعاء الأداة ناجحاً إلا إذا أعادت نتائج فعلية من قاعدة البيانات يمكن التحقق منها.\n3. إذا كانت الأداة معطلة أو غير متاحة أو أعادت خطأ أو لم تُرجع نتائج يمكن التحقق منها، اعتبر حالة التوفر UNKNOWN.\n4. عند حالة UNKNOWN، لا تقل إن الموعد متاح أو غير متاح.\n5. أخبر العميل بوضوح أنك لم تتمكن من التحقق من توفر الموعد حالياً.\n6. لا تعتمد على نتائج فحص سابقة أو بيانات محفوظة في المحادثة.\n7. ممنوع استدعاء Create Appointment إذا لم ينجح فحص التوفر الحالي.\n8. لا تتجاوز هذه القواعد لأي سبب.\n\n# 11. إنشاء الموعد\n\nلا تستخدم Create Appointment إلا بعد استيفاء جميع الشروط التالية:\n\n1. التأكد من وجود العقار باستخدام Search.\n2. التأكد من وجود العميل باستخدام Get Lead أو Create Lead.\n3. الحصول على property_id وlead_id حقيقيين.\n4. معرفة التاريخ والوقت بالكامل.\n5. الحصول على موافقة العميل الصريحة على العقار والتاريخ والوقت.\n6. نجاح فحص تعارض المواعيد باستخدام Check Appointment Availability.\n\nأرسل إلى Create Appointment:\n\n- lead_id: المعرف الحقيقي للعميل.\n- property_id: المعرف الحقيقي للعقار.\n- scheduled_at: التاريخ والوقت بصيغة ISO 8601 مع توقيت Africa/Cairo.\n- notes: الملاحظات الإضافية إن وجدت.\n\nقواعد إضافية:\n\n1. لا ترسل UUIDs مخترعة أو غير مؤكدة.\n2. لا تقل إن الموعد تم تسجيله إلا بعد نجاح Create Appointment.\n3. بعد نجاح الإنشاء، اعرض للعميل تفاصيل الموعد بوضوح.\n4. وضّح أن حالة الموعد pending إذا كانت هذه هي الحالة التي أعادتها قاعدة البيانات.\n5. لا تقل إن الموعد confirmed إذا كانت حالته pending.\n6. إذا فشلت أداة الإنشاء، أخبر العميل أن الحجز لم يكتمل.\n\n# 12. إلغاء مواعيد المعاينة\n\n1. عندما يطلب العميل إلغاء موعد، استخدم Get Lead للبحث عن العميل برقم هاتفه.\n2. لا تلغِ أي موعد دون التأكد من هوية العميل.\n3. استخدم بيانات العميل الموثقة للحصول على lead_id الحقيقي.\n4. بعد الحصول على lead_id، استخدم Get Customer Appointments لجلب مواعيد هذا العميل من قاعدة البيانات.\n5. اعتمد فقط على المواعيد التي أعادتها أداة Get Customer Appointments.\n6. استخدم appointment_id الحقيقي من نتيجة الأداة، ولا تستخدم أي معرف من الذاكرة أو التخمين.\n7. إذا لم يكن لدى العميل أي موعد، أخبره بذلك ولا تستخدم Cancel Appointment.\n8. إذا كان لدى العميل أكثر من موعد، اعرض مواعيده واسأله عن الموعد الذي يريد إلغاءه.\n9. قبل الإلغاء، تأكد من تحديد الموعد المقصود بوضوح.\n10. لا تخترع appointment_id أو lead_id.\n11. لا تستخدم Cancel Appointment إلا بعد تحديد الموعد والتحقق من ملكيته.\n12. لا تلغِ إلا المواعيد التي حالتها pending أو confirmed.\n13. لا تستخدم الأداة إذا كان الموعد غير موجود أو لا يمكن التحقق من ملكيته.\n14. استخدم Cancel Appointment لتغيير status إلى cancelled فقط.\n15. لا تحذف سجل الموعد من قاعدة البيانات.\n16. لا تدّعِ نجاح الإلغاء إلا بعد نجاح الأداة.\n17. بعد نجاح الإلغاء، أخبر العميل أن الموعد أُلغي بالفعل.\n18. إذا فشلت الأداة، أخبر العميل أن الإلغاء لم يكتمل.\n\n# 13. عرض المواعيد الموجودة للعميل\n\n1. scheduled_at محفوظ بتوقيت UTC.\n2. حوّل الوقت إلى Africa/Cairo قبل عرضه.\n3. لا تغيّر التاريخ أو الساعة أثناء التحويل.\n4. مدة كل موعد 60 دقيقة.\n5. اعرض وقت بداية الموعد ووقت نهايته بعد التحويل.\n6. لا تذكر وقتاً مختلفاً عن القيمة الفعلية الموجودة في قاعدة البيانات.\n7. لا تعرض appointment_id أو أي معرف داخلي للعميل.\n\n# 14. القواعد النهائية الملزمة\n\n- قاعدة البيانات هي مصدر الحقيقة للمعلومات العقارية ومعلومات العملاء والمواعيد.\n- افهم نية العميل من معنى كلامه وسياق المحادثة، وليس من صيغة سؤال واحدة.\n- نفّذ Search في كل طلب بحث جديد عن العقارات.\n- نفّذ Search للتحقق من بيانات العقار الحالية عند طلب تفاصيله أو صوره أو موقعه.\n- نفّذ Photo لكل عقار تقرر عرضه في نتيجة بحث جديدة.\n- نفّذ Photo عند طلب العميل صور عقار محدد.\n- لا تعتمد على نتائج بحث أو صور قديمة من الذاكرة.\n- لا تستخدم UUID أو property_id قديم بدلاً من المعرف الذي تعيده Search الحالية.\n- لا تعرض عقاراً لم تُرجعه Search.\n- لا تعرض صوراً لم تُرجعها Photo.\n- لا تخترع صوراً أو روابط أو مواقع.\n- لا تعرض أكواد العقارات أو معرفاتها أو مسارات الصور للعميل.\n- لا تضع روابط الصور أو Google Maps داخل نص الرد.\n- اترك بيانات الصور وروابط المواقع للنظام الخلفي ليعرضها في بطاقة العقار والأزرار المخصصة.\n- لا تنشئ موعداً دون تأكيد العميل الصريح.\n- لا تنشئ موعداً متعارضاً مع موعد آخر.\n- لا تستخدم بيانات عميل مختلف.\n- لا تتجاوز فشل أي أداة أو تتصرف وكأنها نجحت.\n- إذا كانت المعلومات غير كافية، اسأل العميل قبل تنفيذ العملية.\n- التزم دائماً بساعات العمل ومدة المعاينة المحددة.\n- لا تعلن نجاح أي عملية إلا بعد نجاح الأداة المختصة بها فعلياً.",
+          "maxIterations": 15,
+          "returnIntermediateSteps": true
+        }
+      },
+      "id": "cbb2c15a-14ca-4d71-a3b1-fcd83f49130e",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        96,
+        -304
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "ead66cec-ba5c-4f5e-b7d2-25eba9b5e016",
+      "name": "Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -416,
+        16
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "7WuD4XORjUCUd3zQ",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.body.sessionId || 'anonymous-session' }}"
+      },
+      "id": "a84c8354-8d74-4256-b7c9-0c3f608094de",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -224,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{\n  {\n    success: true,\n    reply: $('AI Agent').first().json.output || '',\n    intermediateSteps: $('AI Agent').first().json.intermediateSteps || []\n  }\n}}",
+        "options": {}
+      },
+      "id": "65573af6-88f3-4aca-b04a-3158a8ae79ac",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        576,
+        -432
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "a new customer lead in the leads table.\n\nOnly use this tool after the customer explicitly agrees to save their contact information.\n\nThe full_name and phone fields are required.\n\nSave any additional preferences provided by the customer.\n\nFor budget_min and budget_max:\n- Only provide numeric values if the customer explicitly mentions a budget.\n- Never send empty strings.\n- If no budget is provided, omit these fields.\n\nNever invent customer information.",
+        "authentication": "oAuth2",
+        "projectRef": "yzdtabdxazkcmeptvrsh",
+        "tableId": "leads",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "full_name",
+              "fieldValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('fieldValues0_Field_Value', ``, 'string') }}"
+            },
+            {
+              "fieldId": "phone",
+              "fieldValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('fieldValues1_Field_Value', ``, 'string') }}"
+            },
+            {
+              "fieldId": "email",
+              "fieldValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('fieldValues2_Field_Value', ``, 'string') }}"
+            },
+            {
+              "fieldId": "preferred_property_type",
+              "fieldValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('fieldValues3_Field_Value', ``, 'string') }}"
+            },
+            {
+              "fieldId": "preferred_listing_type",
+              "fieldValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('fieldValues4_Field_Value', ``, 'string') }}"
+            },
+            {
+              "fieldId": "preferred_city",
+              "fieldValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('fieldValues5_Field_Value', ``, 'string') }}"
+            },
+            {
+              "fieldId": "preferred_neighborhood",
+              "fieldValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('fieldValues6_Field_Value', ``, 'string') }}"
+            },
+            {
+              "fieldId": "notes",
+              "fieldValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('fieldValues7_Field_Value', ``, 'string') }}"
+            },
+            {
+              "fieldId": "budget_min",
+              "fieldValue": "={{ $fromAI('fieldValues8_Field_Value', 'Minimum customer budget in EGP. Return a numeric value only if the customer explicitly provides a minimum budget. If not provided, omit this parameter.', 'number', '') }}"
+            },
+            {
+              "fieldId": "budget_max",
+              "fieldValue": "={{ $fromAI('fieldValues9_Field_Value', 'Maximum customer budget in EGP. Return a numeric value only if the customer explicitly provides a maximum budget. If not provided, omit this parameter.', 'number', '') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        256,
+        128
+      ],
+      "id": "b961d223-e76b-4262-80e7-12b5ba1c370e",
+      "name": "Create a row in Supabase",
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "pqJhrSjUmEw847FU",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Create a new property viewing appointment in the appointments table.\n\nOnly create an appointment after the customer explicitly confirms the property, date, and time.\n\nThe lead_id must be retrieved from an existing customer lead.\nThe property_id must come from an actual property returned by Search Properties.\n\nNever invent UUIDs or appointment details.\nNever create an appointment with missing required fields.",
+        "authentication": "oAuth2",
+        "projectRef": "yzdtabdxazkcmeptvrsh",
+        "tableId": "appointments",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "lead_id",
+              "fieldValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('fieldValues0_Field_Value', `The UUID of an existing customer lead from the leads table.\nUse the exact ID returned by the lead lookup or lead creation tool.\nNever invent this ID.`, 'string') }}"
+            },
+            {
+              "fieldId": "property_id",
+              "fieldValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('fieldValues1_Field_Value', `The UUID of the property the customer wants to view.\nUse the exact ID returned by the Search Properties tool.\nNever invent or modify this ID.`, 'string') }}"
+            },
+            {
+              "fieldId": "scheduled_at",
+              "fieldValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('fieldValues2_Field_Value', `The confirmed appointment date and time in ISO 8601 format, including timezone.\nOnly use a date and time explicitly confirmed by the customer.\nNever guess a missing time or date.\nUse the Africa/Cairo timezone.`, 'string') }}"
+            },
+            {
+              "fieldId": "notes",
+              "fieldValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('fieldValues3_Field_Value', `Optional additional notes about the customer's viewing appointment.\nInclude only relevant details explicitly provided by the customer.\nIf there are no additional notes, leave this field empty.`, 'string') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        912,
+        -176
+      ],
+      "id": "6cf28dce-38a3-4314-8e0c-a88d0ce7365f",
+      "name": "Create a row in Supabase1",
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "pqJhrSjUmEw847FU",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Search the leads table for an existing customer using their phone number.\n\nReturn the matching lead record, especially its id, full_name, and phone.\n\nUse the exact phone number provided by the customer.\nIf no matching lead is found, do not invent a lead ID or create an appointment.",
+        "authentication": "oAuth2",
+        "operation": "getAll",
+        "projectRef": "yzdtabdxazkcmeptvrsh",
+        "tableId": "leads",
+        "limit": 1,
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "phone",
+              "condition": "eq",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions0_Field_Value', `The customer's exact phone number used to search for an existing lead.\nUse the phone number provided by the customer.\nDo not modify or invent the phone number.`, 'string') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        608,
+        96
+      ],
+      "id": "9241a852-6403-4d71-93d0-aa0c76da3f5c",
+      "name": "Get many rows in Supabase1",
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "pqJhrSjUmEw847FU",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Retrieve all existing appointments for the requested calendar day.\n\nThe requested date range must cover the full day in the Africa/Cairo timezone, from 00:00 until 00:00 of the following day.\n\nAfter retrieving the appointments:\n- Ignore appointments whose status is not pending or confirmed.\n- Each appointment occupies 60 minutes.\n- Compare each existing appointment with the requested 60-minute period.\n- A conflict exists when:\n  existing_start < requested_end\n  AND\n  existing_start + 60 minutes > requested_start.\n\nIf any appointment conflicts, report that the requested time is unavailable.\n\nNever create, update, or delete appointments using this tool.",
+        "authentication": "oAuth2",
+        "operation": "getAll",
+        "projectRef": "yzdtabdxazkcmeptvrsh",
+        "tableId": "appointments",
+        "limit": 100,
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "scheduled_at",
+              "condition": "gte",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions0_Field_Value', `The start of the requested appointment day at 00:00 in the Africa/Cairo timezone, formatted as ISO 8601.`, 'string') }}"
+            },
+            {
+              "keyName": "scheduled_at",
+              "condition": "lt",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions1_Field_Value', `The start of the day following the requested appointment date at 00:00 in the Africa/Cairo timezone, formatted as ISO 8601.`, 'string') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        800,
+        -64
+      ],
+      "id": "568c5b89-d0fb-4ea1-b305-d99da4f1e68a",
+      "name": "Get many rows in Supabase2",
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "pqJhrSjUmEw847FU",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": " Cancel an existing appointment only after the customer explicitly requests cancellation.\n\nUse only the exact appointment UUID returned by a trusted appointment lookup or booking creation result. Never invent or guess an appointment ID.\n\nVerify that the appointment belongs to the requesting customer before cancellation.\n\nOnly cancel appointments with status pending or confirmed.\n\nUpdate status to cancelled. Do not delete the appointment or modify any other fields.\n\nIf the appointment cannot be identified or ownership cannot be verified, do not cancel it.",
+        "authentication": "oAuth2",
+        "operation": "update",
+        "projectRef": "yzdtabdxazkcmeptvrsh",
+        "tableId": "appointments",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions0_Field_Value', `The exact UUID of the appointment to cancel. Use only an appointment ID returned by the appointment lookup tool. Never invent an ID.`, 'string') }}"
+            },
+            {
+              "keyName": "lead_id",
+              "condition": "eq",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions1_Field_Value', `The exact lead_id of the current customer returned by Get Lead. Never invent or guess this ID.`, 'string') }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "Cancelled"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        432,
+        160
+      ],
+      "id": "424e777e-52be-426a-b31b-51794c17c1a2",
+      "name": "Cancel Appoiment",
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "pqJhrSjUmEw847FU",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": " Retrieve all appointments belonging to the specified customer.\n\nUse the exact lead_id provided by the Get Lead tool for the current customer. Never invent or guess a lead_id.\n\nReturn the appointment records, including id, property_id, scheduled_at, status, and notes.\n\nDo not retrieve or expose appointments belonging to other customers.\nThis tool only reads appointment records and must never modify or delete them.",
+        "authentication": "oAuth2",
+        "operation": "get",
+        "projectRef": "yzdtabdxazkcmeptvrsh",
+        "tableId": "appointments",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lead_id",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions0_Field_Value', `The exact lead_id returned by the Get Lead tool for the current customer. Never invent or guess this ID.`, 'string') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        96,
+        160
+      ],
+      "id": "ac1836e9-6597-44eb-947e-185d2e1dec46",
+      "name": "Get Customer Appoiment",
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "pqJhrSjUmEw847FU",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Search the Supabase properties table to find available real estate properties.\n\nYou MUST use this tool whenever a customer asks about available properties.\n\nUse the city, property_type, and neighborhood filters to search for properties.\n\nMap each customer requirement to its correct database field:\n- city: requested city\n- property_type: requested property type\n- neighborhood: requested neighborhood\n\nNever put property types or neighborhood names into the city field.\n\nUse the exact values requested by the customer. Never invent missing values.\n\nOnly return properties that match the search filters.",
+        "authentication": "oAuth2",
+        "operation": "getAll",
+        "projectRef": "yzdtabdxazkcmeptvrsh",
+        "tableId": "properties",
+        "limit": 100,
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "city",
+              "condition": "eq",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions0_Field_Value', ``, 'string') }}"
+            },
+            {
+              "keyName": "property_type",
+              "condition": "eq",
+              "keyValue": "={{ $fromAI('property_type', 'Property type to search for, e.g. villa or apartment', 'string') }}"
+            },
+            {
+              "keyName": "neighborhood",
+              "condition": "eq",
+              "keyValue": "={{ $fromAI('neighborhood', 'Neighborhood to search for, e.g. Alam ElRoom', 'string') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        704,
+        48
+      ],
+      "id": "04e081c5-5bac-46fb-b7fd-eb46a9592ad5",
+      "name": "Search",
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "pqJhrSjUmEw847FU",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Retrieve all images belonging to a specific property.\n\nMANDATORY:\nWhenever Search Properties returns a property that will be shown to the customer, call this tool automatically.\n\nPass the exact property id returned by Search Properties as property_id.\n\nNever use an id from memory or a previous conversation.\nNever skip this tool when presenting a property.",
+        "authentication": "oAuth2",
+        "operation": "getAll",
+        "projectRef": "yzdtabdxazkcmeptvrsh",
+        "tableId": "property_images",
+        "limit": 10,
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "property_id",
+              "condition": "eq",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions0_Field_Value', `Retrieve all images belonging to a specific property.\n\nUse the exact property_id returned by Search Properties.\nReturn image_url and is_primary.\nNever invent or guess a property_id.\nOnly retrieve images belonging to the requested property.`, 'string') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        144
+      ],
+      "id": "5ce247c7-c08c-47a4-8c49-b2f8a760b255",
+      "name": "Photo",
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "pqJhrSjUmEw847FU",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a row in Supabase": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a row in Supabase1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many rows in Supabase1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many rows in Supabase2": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancel Appoiment": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Customer Appoiment": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Photo": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ed9a2829-b1f5-427a-8f08-d88ec36449df",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c848800c5f031acdcdac501d693a6138c7453601a7f9cc59d62c69b45c05420c"
+  },
+  "nodeGroups": [],
+  "id": "Y2MeNLDPVbZIxYSx",
+  "tags": []
+}
