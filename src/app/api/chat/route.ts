@@ -510,8 +510,21 @@ function collectImageInputs(raw: RawPropertyInput): string[] {
 }
 
 async function getSupabaseForChat() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const hasSupabaseUrl = Boolean(url);
+  const hasServiceRoleKey = Boolean(serviceRoleKey);
+
+  console.info("[chat] getSupabaseForChat env check", {
+    hasSupabaseUrl,
+    hasServiceRoleKey,
+  });
+
+  if (!hasServiceRoleKey) {
+    console.warn(
+      "[chat] SUPABASE_SERVICE_ROLE_KEY is missing; falling back to cookie-based Supabase client"
+    );
+  }
 
   if (url && serviceRoleKey) {
     return createSupabaseClient(url, serviceRoleKey, {
@@ -674,17 +687,41 @@ async function enrichProperties(
 
     if (storagePaths.length > 0) {
       const uniquePaths = Array.from(new Set(storagePaths));
-      const { data: signedEntries } = await supabase.storage
+      const { data: signedEntries, error: signedError } = await supabase.storage
         .from(PROPERTY_IMAGES_BUCKET)
         .createSignedUrls(uniquePaths, SIGNED_URL_TTL_SECONDS);
 
+      if (signedError) {
+        console.error("[chat] createSignedUrls error:", signedError.message);
+      }
+
+      let succeededCount = 0;
+      let failedCount = 0;
+
       if (signedEntries) {
         for (const entry of signedEntries) {
-          if (entry.path && entry.signedUrl && !entry.error) {
+          if (entry.error) {
+            failedCount += 1;
+            console.error("[chat] createSignedUrls entry error", {
+              path: entry.path ?? null,
+              error: entry.error,
+            });
+          } else if (entry.path && entry.signedUrl) {
             signedUrlByPath.set(entry.path, entry.signedUrl);
+            succeededCount += 1;
+          } else {
+            failedCount += 1;
           }
         }
+      } else if (!signedError) {
+        failedCount = uniquePaths.length;
       }
+
+      console.info("[chat] createSignedUrls summary", {
+        requestedCount: uniquePaths.length,
+        succeededCount,
+        failedCount,
+      });
     }
   }
 
