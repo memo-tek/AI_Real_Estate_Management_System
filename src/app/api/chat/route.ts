@@ -687,6 +687,20 @@ async function enrichProperties(
 
     if (storagePaths.length > 0) {
       const uniquePaths = Array.from(new Set(storagePaths));
+      console.info(
+        "[chat] createSignedUrls uniquePaths",
+        uniquePaths.map((path, index) => ({
+          index,
+          path,
+          startsWithHttp:
+            path.startsWith("http://") || path.startsWith("https://"),
+          hasWhitespace: /\s/.test(path),
+          hasQueryOrHash: path.includes("?") || path.includes("#"),
+          startsWithBucketPrefix:
+            path === PROPERTY_IMAGES_BUCKET ||
+            path.startsWith(`${PROPERTY_IMAGES_BUCKET}/`),
+        }))
+      );
       const { data: signedEntries, error: signedError } = await supabase.storage
         .from(PROPERTY_IMAGES_BUCKET)
         .createSignedUrls(uniquePaths, SIGNED_URL_TTL_SECONDS);
